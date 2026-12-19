@@ -14,6 +14,12 @@ on:
       - 'v*'
   workflow_dispatch:
 
+# One release at a time per ref: two pushes in quick succession must not
+# publish, and then prune, the same nightly release at once.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
 
   release:
@@ -68,3 +74,22 @@ jobs:
           name: ${{ steps.get_version.outputs.version }}
           files: |
             build/dnscheck-*
+
+      # The nightly release is reused for every push to main, so without this
+      # it keeps the binaries of every build ever published. Runs after the
+      # upload, so the release is never left empty.
+      - name: Keep only the latest binaries in the nightly release
+        if: github.ref == 'refs/heads/main'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          # Stop here if this run built nothing: every asset would look stale.
+          ls build/dnscheck-* > /dev/null
+          gh release view nightly --json assets --jq '.assets[].name' | while read -r name; do
+            if [ ! -e "build/${name}" ]; then
+              echo "Removing ${name}"
+              gh release delete-asset nightly "${name}" --yes < /dev/null
+            fi
+          done
