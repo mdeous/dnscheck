@@ -2,6 +2,8 @@ module github.com/mdeous/dnscheck
 
 go 1.26.0
 
+toolchain go1.26.12
+
 require (
 	github.com/fatih/color v1.19.0
 	github.com/miekg/dns v1.1.74
